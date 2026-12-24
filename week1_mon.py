@@ -1,14 +1,12 @@
-"""Week 1, Monday: evening train practice (offline).
+"""Week 1, Monday: hashing and Top K. Reference notes with runnable tests.
 
-How to use:
-1. For each problem, fill in the Approach and Complexity comments BEFORE coding.
-2. Write the function.
-3. Run:  python3 week1_mon.py
-4. Tonight at home, submit on LeetCode: 1, 49, 347 (and 692 if you got to it).
-
-Time box: 15-20 minutes per problem. If you're stuck at 20, write down
-where you got stuck and move on. That goes in your miss log.
+Run:  python3 week1_mon.py
+Every approach below has its own tests, so these notes can't quietly be wrong.
+Practice from memory happens in blank files and quizzes, not here.
 """
+import heapq
+import random
+from collections import Counter, defaultdict
 
 
 # ---------------------------------------------------------------------------
@@ -22,19 +20,19 @@ where you got stuck and move on. That goes in your miss log.
 # Approach: Map each number seen so far to its index. For each number, check
 #   whether target - number is already in the map; if so, return both indices.
 #   Check before storing, so one index is never used twice.
-# Complexity (time, space): TC: O(n) time (one pass, O(1) dict lookups); O(n) space for the map.
+# Complexity (time, space): TC O(n) (one pass, O(1) dict lookups); SC O(n) for the map.
 # ---------------------------------------------------------------------------
 def two_sum(nums: list[int], target: int) -> list[int]:
-    n = len(nums)
     number_indices_map = {}
 
     for i, x in enumerate(nums):    # cleaner than range(len(nums)) and nums[i]
-        diff = target - nums[i]
+        diff = target - x
         if diff in number_indices_map:
             return [number_indices_map[diff], i]
-        number_indices_map[nums[i]] = i
+        number_indices_map[x] = i
 
     return []   # explicit, instead of silently returning None
+
 
 def test_two_sum():
     assert sorted(two_sum([4, 8, 1, 6], 10)) == [0, 3]
@@ -58,29 +56,28 @@ def test_two_sum():
 #   Return list(groups.values()).
 #   If the alphabet weren't fixed: key = "".join(sorted(word)), O(k log k) per word.
 # Complexity (time, space): TC O(n * k): every character is visited once, plus O(26) per key.
-# SC O(n * k): the groups store every string once, plus up to n keys of 26 ints.
+#   SC O(n * k): the groups store every string once, plus up to n keys of 26 ints.
 # ---------------------------------------------------------------------------
-
-from collections import defaultdict
-
 def group_anagrams(strs: list[str]) -> list[list[str]]:
     anagrams_map = defaultdict(list)
 
     for string in strs:
         character_counter = [0] * 26
         for char in string:
-            character_counter[ord(char)-ord('a')] += 1
+            character_counter[ord(char) - ord('a')] += 1
         character_counter_tuple = tuple(character_counter)
         anagrams_map[character_counter_tuple].append(string)
-    print(type(anagrams_map.values()))  # <class 'dict_values'>: a live view of the dict, not a list
-    print(type(list(anagrams_map.values())))    # <class 'list'>: a real list that matches the return type
+
+    # type(anagrams_map.values())        -> <class 'dict_values'>: a live view of the dict, not a list
+    # type(list(anagrams_map.values()))  -> <class 'list'>: a real list that matches the return type
+    #
+    # If the interviewer asks why you convert it:
+    #   .values() returns a dict_values view, not a list. It can't be indexed, it changes
+    #   if the dict changes, and it can't be serialized to JSON. The signature promises
+    #   list[list[str]], so I wrap it in list() to return a standalone list that callers
+    #   can index and store.
     return list(anagrams_map.values())
-    """
-    If the interviewer asks why you convert it:
-    .values() returns a dict_values view, not a list. It can't be indexed, it changes if the 
-    dict changes, and it can't be serialized to JSON. The signature promises list[list[str]],
-    so I wrap it in list() to return a standalone list that callers can index and store.
-    """
+
 
 def _norm(groups):
     return sorted(sorted(g) for g in groups)
@@ -108,14 +105,12 @@ def test_group_anagrams():
 # Pattern: Top-k with a size-k min-heap (count, then heap)
 # Approach: Count each number with Counter. Push (count, num) tuples onto a
 #   min-heap; whenever it holds more than k items, pop the smallest count, so
-#   the heap always keeps most frequent seen so far. Any order is
+#   the heap always keeps the k most frequent seen so far. Any order is
 #   allowed, so return the nums left in the heap.
 # Complexity (time, space): TC O(n + u log k), u = unique numbers <= n, so O(n log k) worst case.
-#   Space O(u + k) = O(n) worst case, for the counter and the heap.
+#   SC O(u + k) = O(n) worst case, for the counter and the heap.
+# Other approaches: bucket sort O(n) guaranteed; quickselect O(n) average, O(n^2) worst.
 # ---------------------------------------------------------------------------
-from collections import Counter
-from heapq import heappush, heappop
-
 def top_k_frequent(nums: list[int], k: int) -> list[int]:
     heap = []
     counter = Counter(nums)
@@ -124,43 +119,171 @@ def top_k_frequent(nums: list[int], k: int) -> list[int]:
         return []
 
     for num, count in counter.items():
-        heappush(heap, (count, num))
+        heapq.heappush(heap, (count, num))
         if len(heap) > k:
-            heappop(heap)
+            heapq.heappop(heap)     # evict the least frequent of the top k + 1
 
     result = []
-
     while heap:
-        _, num = heappop(heap)
+        _, num = heapq.heappop(heap)
         result.append(num)
     return result
 
+
+def top_k_frequent_bucket(nums: list[int], k: int) -> list[int]:
+    # O(n) time and space: a count can be at most n, so index buckets by count.
+    counter = Counter(nums)
+    buckets = [[] for _ in range(len(nums) + 1)]    # NOT [[]] * (n + 1): that shares one list
+    for num, count in counter.items():
+        buckets[count].append(num)
+
+    result = []
+    for count in range(len(buckets) - 1, 0, -1):    # highest count first
+        for num in buckets[count]:
+            result.append(num)
+            if len(result) == k:
+                return result
+    return result
+
+
+def top_k_frequent_quickselect(nums: list[int], k: int) -> list[int]:
+    # O(n) average, O(n^2) worst case. Sort the unique values by count only as far
+    # as needed, so the top k end up at unique[n - k:].
+    counter = Counter(nums)
+    unique = list(counter)
+    n = len(unique)
+    target = n - k
+
+    def partition(lo: int, hi: int) -> int:
+        pivot_idx = random.randint(lo, hi)          # a random pivot avoids the worst case
+        unique[pivot_idx], unique[hi] = unique[hi], unique[pivot_idx]
+        pivot_count = counter[unique[hi]]
+        store = lo
+        for i in range(lo, hi):
+            if counter[unique[i]] < pivot_count:    # lower counts go left
+                unique[store], unique[i] = unique[i], unique[store]
+                store += 1
+        unique[store], unique[hi] = unique[hi], unique[store]
+        return store                                # the pivot's final position
+
+    lo = 0
+    hi = n - 1
+    while lo < hi:
+        p = partition(lo, hi)
+        if p == target:
+            break
+        elif p < target:
+            lo = p + 1
+        else:
+            hi = p - 1
+
+    return unique[target:]
+
+
 def test_top_k_frequent():
-    assert sorted(top_k_frequent([7, 7, 7, 3, 3, 9], 2)) == [3, 7]
-    assert sorted(top_k_frequent([5], 1)) == [5]
-    assert sorted(top_k_frequent([-1, -1, 2, 2, 2, 0], 2)) == [-1, 2]
+    for fn in [top_k_frequent, top_k_frequent_bucket, top_k_frequent_quickselect]:
+        assert sorted(fn([7, 7, 7, 3, 3, 9], 2)) == [3, 7], fn.__name__
+        assert sorted(fn([5], 1)) == [5], fn.__name__
+        assert sorted(fn([-1, -1, 2, 2, 2, 0], 2)) == [-1, 2], fn.__name__
+        assert sorted(fn([1, 1, 1], 1)) == [1], fn.__name__
 
 
 # ---------------------------------------------------------------------------
-# LC 692 - Top K Frequent Words (do this one only if you have time)
+# LC 692 - Top K Frequent Words
 # Given a list of words and k, return the k most frequent words, ordered by
 # frequency from highest to lowest. Words with the same frequency are
 # ordered alphabetically.
 #
 # Target: O(n log k).
-# Pattern:
-# Approach:
-# Complexity (time, space):
+# Pattern: Count, then top-k with a heap (alphabetical tie-break)
+# Approach (default): Counter, then heapify (-count, word) pairs and pop k.
+#   -count flips only the count, so on equal counts the word still compares
+#   ascending: exactly the tie-break we need.
+# Complexity (time, space): TC O(n + k log u), SC O(u), with u = unique words.
+#   k log u <= u log k when k <= u, so this meets the O(n log k) follow-up.
+# Other approaches: sort baseline O(n + u log u); size-k heap with custom __lt__,
+#   O(n + u log k) with an O(k) heap, for streams or huge vocabularies;
+#   heapq.nsmallest one-liner; bucket sort + trie for O(n) (theory only).
+# Trap: a size-k min-heap of plain (count, word) evicts the alphabetically
+#   SMALLER word on a tie, which is the one to keep.
+# What to say: "I count, then heapify (-count, word) and pop k, which is
+#   O(n + k log n). If memory must be O(k), I'd keep a size-k min-heap whose
+#   __lt__ evicts the lower count first, or on a tie, the later word."
 # ---------------------------------------------------------------------------
 def top_k_words(words: list[str], k: int) -> list[str]:
-    ...
+    cnt = Counter(words)
+    heap = [(-count, word) for word, count in cnt.items()]
+    heapq.heapify(heap)                                                 # O(u)
+    return [heapq.heappop(heap)[1] for _ in range(min(k, len(heap)))]  # O(k log u)
+
+
+class WordEntry:
+    def __init__(self, count: int, word: str):
+        self.count = count
+        self.word = word
+
+    def __lt__(self, other: "WordEntry") -> bool:  # "less than" means "worse, evict first"
+        if self.count != other.count:
+            return self.count < other.count         # fewer occurrences is worse
+        return self.word > other.word               # on a tie, the later word is worse
+
+
+def top_k_words_size_k(words: list[str], k: int) -> list[str]:
+    cnt = Counter(words)
+    heap = []
+    for word, count in cnt.items():
+        heapq.heappush(heap, WordEntry(count, word))
+        if len(heap) > k:
+            heapq.heappop(heap)                     # evict the worst of the top k + 1
+    return [e.word for e in sorted(heap, key=lambda e: (-e.count, e.word))]
+
+
+def top_k_words_sort(words: list[str], k: int) -> list[str]:
+    cnt = Counter(words)
+    return sorted(cnt, key=lambda w: (-cnt[w], w))[:k]
+
+
+def top_k_words_nsmallest(words: list[str], k: int) -> list[str]:
+    cnt = Counter(words)
+    return heapq.nsmallest(k, cnt, key=lambda w: (-cnt[w], w))
 
 
 def test_top_k_words():
-    words = ["api", "db", "api", "kafka", "db", "api", "cache"]
-    assert top_k_words(words, 2) == ["api", "db"]
-    assert top_k_words(words, 3) == ["api", "db", "cache"]
-    assert top_k_words(["b", "a", "c", "b", "a"], 2) == ["a", "b"]
+    for fn in [top_k_words, top_k_words_size_k, top_k_words_sort, top_k_words_nsmallest]:
+        words = ["api", "db", "api", "kafka", "db", "api", "cache"]
+        assert fn(words, 2) == ["api", "db"], fn.__name__
+        assert fn(words, 3) == ["api", "db", "cache"], fn.__name__
+        assert fn(["b", "a", "c", "b", "a"], 2) == ["a", "b"], fn.__name__
+
+
+"""
+TOP K FREQUENT: LC 347 (numbers, any order) / LC 692 (words, ordered, alphabetical ties)
+
+Always count first with Counter: O(n). u = number of unique items.
+
+1. Sort baseline (say it, don't code it):
+   sorted(cnt, key=lambda x: (-cnt[x], x))[:k]                        O(n + u log u)
+
+2. Heapify all, pop k (the LC 692 default):
+   heap = [(-c, w) for w, c in cnt.items()]; heapify; pop k times.   O(n + k log u)
+   -count flips only the count; the word stays ascending, which is the right tie-break.
+
+3. Size-k min-heap (the LC 347 default; LC 692 when memory must be O(k)):
+   push; pop if len > k. The root is the worst of the top k.   O(n + u log k), heap O(k)
+   LC 692 needs __lt__: fewer counts is worse; on equal counts, the larger word is worse.
+   TRAP: plain (count, word) tuples evict the smaller word on a tie, the one to keep.
+
+4. Bucket sort (LC 347): buckets[count], read from the top.     O(n) guaranteed
+   Build buckets with [[] for _ in range(n + 1)], NEVER [[]] * (n + 1).
+
+5. Quickselect (LC 347): partition the unique values by count; target index n - k.
+   O(n) on average, O(n^2) worst case; use a random pivot.
+
+6. heapq.nsmallest(k, cnt, key=lambda w: (-cnt[w], w)): approach 3 in one line.
+
+Which is faster? For small k, heapify-all wins on time; the size-k heap wins on
+heap memory. Both need O(u) for the counts.
+"""
 
 
 if __name__ == "__main__":
