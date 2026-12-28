@@ -83,18 +83,18 @@ DRILLS = [
 ]
 
 MY_ANSWERS = [
-    "",  # -7 % 3
-    "",  # 7 % -3
-    "",  # -7 // 2
-    "",  # int(-7 / 2)
-    "",  # divmod(-7, 3)
-    "",  # 3 + 4 % 3
-    "",  # -1 % 10**9 + 7
-    "",  # -2 ** 2
-    "",  # -2 % 5 == -(2 % 5)
-    "",  # math.fmod(-7, 3)
-    "",  # [x % 3 for x in [-3, -2, -1, 0, 1, 2]]
-    "",  # 5 % 0
+    "2",  # -7 % 3
+    "-2",  # 7 % -3
+    "-4",  # -7 // 2
+    "-3",  # int(-7 / 2)
+    "(-3, 2)",  # divmod(-7, 3)
+    "4",  # 3 + 4 % 3
+    "1000000006",  # -1 % 10**9 + 7
+    "-4",  # -2 ** 2
+    "False",  # -2 % 5 == -(2 % 5)
+    "-1.0",  # math.fmod(-7, 3)
+    "[0, 1, 2, 0, 1, 2]",  # [x % 3 for x in [-3, -2, -1, 0, 1, 2]]
+    "ZeroDivisionError",  # 5 % 0
 ]
 
 
@@ -107,24 +107,35 @@ MY_ANSWERS = [
 # =============================================================================
 
 def count_pairs_divisible(nums: list[int], k: int) -> int:
-    raise NotImplementedError
+    pair_counter = {}   # pairs: NO seed
+    result = 0
+
+    for num in nums:
+        result += pair_counter.get(-num % k, 0) # complement
+        remainder = num % k
+        pair_counter[remainder] = pair_counter.get(remainder, 0) + 1
+
+    return result
 
 
 # M1. Your pad's problem comment said: nums[i] + nums[j] % k == 0
 #     What does Python actually compute there, and how do you fix it?
-#
+#     Python reads it as nums[i] + (nums[j] % k), because % binds tighter than +. The fix is (nums[i] + nums[j]) % k == 0.
 # M2. Your pad listed 3 pairs for nums = [1, 2, 3, 4, 5], k = 2.
 #     How many are there really? Which one was missing?
-#
+#     4 pairs: (1,3), (1,5), (2,4), (3,5). I missed (3,5). Check: 3 odd numbers give 3 pairs, 2 even give 1.
 # M3. Is the "0 if remainder == 0 else ..." branch needed? Write the
 #     complement in one expression.
-#
+#     Not needed. (k - r) % k already gives 0 when r is 0, because k % k is 0. In one expression:
+#     complement = -num % k.
 # M4. You wrote O(n) space. Give a tighter bound and say why.
-#
+#     O(min(n,k)). Remainders only take k values, 0 to k-1, and each number adds at most one new key, so the counter
+#     has at most min(n,k) entries.
 # M5. What should happen when k == 0? When k is negative?
-#
-# M6. Port it to Java with negative numbers allowed. What breaks, and
-#     what's the fix?
+#     k == 0: "divisible by 0" isn't defined. Ask first, then raise ValueError("k must be non-zero")
+#     up front instead of letting num % 0 fail.
+#     Negative k: divisible by k is the same as divisible by abs(k), so set k = abs(k). Python's % would
+#     also work, since both remainders keep k's sign.
 
 
 # =============================================================================
@@ -136,6 +147,14 @@ def count_pairs_divisible(nums: list[int], k: int) -> int:
 # in a hash map. Exactly like Two Sum, but on prefix sums.
 # Seed the map with {0: 1}: the empty prefix, so subarrays starting at index 0
 # get counted.
+#
+# RULES FROM TODAY
+#   Pairs ADD (a + b): look up the missing piece. k - num, or -num % k. NO seed.
+#   Subarrays SUBTRACT (prefix[j] - prefix[i]): look up prefix - k, or the SAME prefix % k.
+#   Pair vs subarray = contiguity: a pair can skip elements, a subarray can't.
+#   Seeds: "how many" -> {0: 1} (LC 560, 930, 1248, 974); "how long" -> {0: -1} (LC 523, 525).
+#   Sliding window fails with negatives: the sum isn't monotonic, so you can't tell
+#   whether to grow or shrink. It works for all-positive input (LC 209, 713).
 #
 # LC 560 Subarray Sum Equals K (count subarrays with sum == k)
 #   Steps: prefix += num; answer += seen[prefix - k]; seen[prefix] += 1
@@ -153,12 +172,32 @@ def count_pairs_divisible(nums: list[int], k: int) -> int:
 
 def subarray_sum(nums: list[int], k: int) -> int:
     """LC 560"""
-    raise NotImplementedError
+    prefix_map = {0:1}
+    result = 0
+    current_sum = 0
+
+    for num in nums:
+        current_sum += num
+        result += prefix_map.get(current_sum-k, 0)
+        prefix_map[current_sum] = prefix_map.get(current_sum, 0) + 1
+
+    return result
 
 
 def subarrays_div_by_k(nums: list[int], k: int) -> int:
     """LC 974"""
-    raise NotImplementedError
+    remainder_map = {0: 1}
+    current_sum = 0
+    result = 0
+
+    for num in nums:
+        current_sum += num
+        r = current_sum % k
+        result += remainder_map.get(r, 0)   # SAME remainder
+        remainder_map[r] = remainder_map.get(r, 0) + 1
+
+    return result
+# Space: O(min(n, k)), since remainders are 0..k-1 and each prefix adds at most one key.
 
 
 # =============================================================================
@@ -170,39 +209,91 @@ def subarrays_div_by_k(nums: list[int], k: int) -> int:
 #   Store the FIRST index of each prefix remainder (never overwrite it).
 #   Seed {0: -1}. When a remainder repeats at i: True if i - first[rem] >= 2.
 #   Trap: [1, 0], k = 2 -> False (the only repeat is 1 apart).
+#   Why never overwrite: the earliest index gives the longest subarray. Overwriting
+#   breaks [5, 0, 0, 0], k = 3: every check is 1 apart, so it returns False.
 #
 # LC 1497 Check If Array Pairs Are Divisible by k: n is even; can EVERY
 #   element be put in a pair whose sum is divisible by k?
 #   Count remainders. count[0] must be even. For each r in 1..k-1,
 #   count[r] must equal count[k - r]. If k is even, r == k // 2 pairs with
 #   itself, so that count must be even.
+#   Find the cases by mapping who pairs with whom, e.g. k = 6:
+#     0<->0 (even), 1<->5 (match), 2<->4 (match), 3<->3 (even). Odd k has no middle.
 #   Negatives are in the tests. (This is the problem where Java solutions
 #   break without the normalize.)
 
 def check_subarray_sum(nums: list[int], k: int) -> bool:
     """LC 523"""
-    raise NotImplementedError
+    first = {0: -1}
+    prefix = 0
+    for j, num in enumerate(nums):
+        prefix += num
+        r = prefix % k
+        if r in first:
+            if j - first[r] >= 2:
+                return True
+        else:
+            first[r] = j
+
+    return False
 
 
 def can_arrange(arr: list[int], k: int) -> bool:
     """LC 1497"""
-    raise NotImplementedError
+    count = {}
+    for num in arr:
+        r = num % k
+        count[r] = count.get(r, 0) + 1
+
+    # 1. Multiples of k (remainder 0) can only pair with each other,
+    #   so that bucket needs an even count.
+    if count.get(0, 0) % 2 != 0:
+        return False
+
+    for r in range(1, k):
+        if r == k - r:
+            # 3. Middle bucket (only when k is even, r = k // 2):
+            #    these pair with EACH OTHER, so the count must be even.
+            if count.get(r, 0) % 2 != 0:
+                return False
+        elif count.get(r, 0) != count.get(k - r, 0):
+            # 2. Every r needs a partner k - r, so the counts must match.
+            return False
+
+    return True
 
 
 # =============================================================================
 # PART F: MOCK PROBLEM 2 = LC 198 House Robber
-# Retype max_drain WITHOUT the three special cases. Your loop already
-# handles len 0, 1 and 2 when prev1 = prev2 = 0.
+# Two versions: O(1) space with prev1/prev2 (your pad; needs no special cases),
+# or the dp array below (O(n) space), which you need to rebuild WHICH servers.
+# dp array: the len == 1 guard is required (dp[1] reads caps[1]); len == 2 isn't.
 # =============================================================================
 
 def max_drain(caps: list[int]) -> int:
-    raise NotImplementedError
+    if not caps:
+        return 0
+    if len(caps) == 1:
+        return caps[0]
 
+    n = len(caps)
+    dp = [0] * n
+    dp[0] = caps[0] # one server: drain it
+    dp[1] = max(caps[0], caps[1])   # two servers: the bigger one
+
+    for i in range(2, n):
+        dp[i] = max(dp[i-1],    # skip server i
+                    dp[i-2]+caps[i]) # drain i, so skip i - 1
+
+    return dp[-1]
 
 # M7. Say the recurrence out loud. What do prev1 and prev2 mean in words?
 #
 # M8. What if caps can contain negative numbers? Does your code still work?
-#
+#     The prev1/prev2 version does: it starts from 0 and skipping is always allowed,
+#     so a negative server is never taken. This dp-array version does NOT: [-5]
+#     returns -5 (best is 0, drain nothing). Fix: dp[0] = max(0, caps[0]),
+#     dp[1] = max(dp[0], caps[1]), and return max(0, caps[0]) for one server.
 # M9. (Asked at Goldman Sachs) Return WHICH servers to drain, not just the
 #     total. What do you need to store, and how do you rebuild the choice?
 #
@@ -210,21 +301,53 @@ def max_drain(caps: list[int]) -> int:
 
 def max_drain_with_servers(caps: list[int]) -> tuple[int, list[int]]:
     """M9 follow-up (optional): return (total, sorted indices drained)."""
-    raise NotImplementedError
+    if not caps:
+        return 0, []
+    if len(caps) == 1:
+        return caps[0], [0]
+
+    n = len(caps)
+    dp = [0] * n
+    dp[0] = caps[0]
+    dp[1] = max(caps[0], caps[1])
+
+    for i in range(2, n):
+        dp[i] = max(dp[i-1], dp[i-2]+caps[i])
+
+    servers = []
+    i = n-1
+    while i >= 0:
+        if i >= 1 and dp[i] == dp[i-1]: # skipping i was as good
+            i -= 1
+        else:
+            servers.append(i)
+            i -= 2
+    return dp[-1], servers[::-1]
 
 
 # LC 213 House Robber II: the servers form a CIRCLE (first and last touch).
 #   Hint: you can't take both ends, so run the line version twice.
 
 def max_drain_circle(caps: list[int]) -> int:
-    raise NotImplementedError
+    if len(caps) == 1:
+        return caps[0]      # without this, [5] -> both slices empty -> 0
+    return max(max_drain(caps[1:]),     # skip the first server
+               max_drain(caps[:-1]))    # skip the last server
 
 
 # LC 740 Delete and Earn (optional): taking value v deletes every v-1 and v+1.
-#   Hint: points[v] = v * count[v]; then it's House Robber over v = 0..max.
+#   Taking one v deletes all v-1 and v+1, so take EVERY copy: earns v * count[v].
+#   Neighboring values conflict like neighboring servers -> House Robber over values.
+#   Follow-up: values up to 10**9 but few of them -> sort distinct values; a gap > 1
+#   means no conflict.
 
 def delete_and_earn(nums: list[int]) -> int:
-    raise NotImplementedError
+    if not nums:
+        return 0
+    count = Counter(nums)
+    points = [v * count[v] for v in range(max(nums) + 1)]
+    return max_drain(points)
+# Time O(n + m), space O(m), where m = max(nums).
 
 
 # =============================================================================
@@ -233,17 +356,38 @@ def delete_and_earn(nums: list[int]) -> int:
 
 # Owed since Thursday: climb stairs taking 1, 2 OR 3 steps at a time.
 def climb_stairs_123(n: int) -> int:
-    raise NotImplementedError
+    if n <= 1:
+        return 1
+    if n == 2:
+        return 2
+    prev1 = 1
+    prev2 = 1
+    prev3 = 2
+    for _ in range(3, n+1):
+        best = prev1 + prev2 + prev3
+        prev1 = prev2
+        prev2 = prev3
+        prev3 = best
+    return prev3
 
 
 # R1. BFS on an m x n grid: time and space, and WHY?
-#
+#     Time O(m*n): each cell is enqueued at most once (mark visited on PUSH), and each
+#     does 4 neighbor checks. Space O(m*n): the visited set plus the queue, which can
+#     hold every cell (multi-source BFS, e.g. every orange rotten at the start).
 # R2. LC 56 Merge Intervals: the current start gets compared with what?
-#
+#     After sorting by start, I compare each start with the end of the last interval in my result,
+#     since that one may have absorbed earlier intervals. If start <= that end, I extend it with max(ends).
+#     Otherwise, I append a new interval.
 # R3. LC 322 Coin Change: base case and recurrence?
-#
+#     dp[0] = 0 (amount 0 needs 0 coins); everything else starts at inf.
+#     dp[a] = min(dp[a], dp[a - coin] + 1) for every coin <= a.
+#     Return dp[amount] if it's not inf, else -1. O(amount * coins) time, O(amount) space.
 # R4. LC 994 Rotting Oranges: why do ALL rotten oranges go in the queue
 #     before the BFS starts?
+#     They all spread at minute 0, at the same time. Multi-source BFS: BFS levels are
+#     minutes, and each fresh orange is reached by its NEAREST rotten one, in one O(m*n)
+#     pass. One source at a time breaks [2, 1, 1, 1, 2]: it says 3 minutes, but it's 2.
 
 
 # =============================================================================
