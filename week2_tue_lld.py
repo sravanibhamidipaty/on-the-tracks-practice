@@ -8,12 +8,15 @@ MORNING TRAIN (about 60 min)
   Part D  Parking lot in code, make the tests pass (30 min)
 
 EVENING TRAIN (about 60 min, before the mock)
-  Part E  LC 146 LRU Cache from memory, dict + doubly linked list (20 min)
-  Part F  Vending machine on PAPER only: states and classes (20 min)
+  Part E  LC 146 LRU Cache from memory, dict + doubly linked list (15 min)
+  Part F  Vending machine on PAPER only: states and classes (15 min)
   Part G  Retype the mock opening script until it's automatic (5 min)
-  Then    Reread your Part B misses (10 min)
+  Part I  Name the pattern: 13 scenarios (10 min)
+  Then    Reread Part H's "confusable three" and your misses (10 min)
 
-Answers to Part B are at the very bottom.
+Part H (all 13 design patterns) is a cheat sheet: skim it in the morning
+if you finish early, and reread it before the mock.
+Answers to Parts B and I are at the very bottom.
 """
 
 import threading
@@ -201,6 +204,131 @@ class LRUCache:
 
 
 # =============================================================================
+# PART H: DESIGN PATTERNS CHEAT SHEET (skim in the morning, reread before the mock)
+# For each: what it's for -> when to say it in an LLD round -> a tiny Python shape.
+# =============================================================================
+#
+# ---- CREATIONAL: how objects get made ----
+#
+# FACTORY: one place decides WHICH class to create from an input.
+#   LLD: create EmailNotifier / SmsNotifier / PushNotifier from a config string.
+#     NOTIFIERS = {"email": EmailNotifier, "sms": SmsNotifier}
+#     def make_notifier(kind): return NOTIFIERS[kind]()
+#
+# ABSTRACT FACTORY: creates a FAMILY of related objects that must match.
+#   LLD: a theme factory makes Button + Checkbox that are both Dark or both
+#   Light; a cloud factory makes Storage + Queue for AWS or for GCP.
+#     class UIFactory(ABC):   create_button(), create_checkbox()
+#     class DarkFactory(UIFactory): ...  class LightFactory(UIFactory): ...
+#
+# SINGLETON: exactly one instance (config, connection pool, logger).
+#   LLD: name it, then say you'd rather create one instance at startup and PASS
+#   it in, because global state hides dependencies and makes tests hard.
+#   In Python a module-level object is already a singleton. If you must:
+#     class Config:
+#         _instance = None
+#         _lock = threading.Lock()
+#         def __new__(cls):
+#             with cls._lock:                     # thread-safe first creation
+#                 if cls._instance is None:
+#                     cls._instance = super().__new__(cls)
+#             return cls._instance
+#
+# BUILDER: builds a complex object step by step, with many optional parts.
+#   LLD: an HTTP request or SQL query with optional headers, filters, limits.
+#     req = RequestBuilder("GET", url).header("A", "1").timeout(5).build()
+#   Python note: say "for a few optional fields I'd use keyword arguments or
+#   a dataclass with defaults; Builder pays off when construction has steps
+#   or must be validated before build()".
+#
+# ---- BEHAVIORAL: how objects talk and decide ----
+#
+# OBSERVER: subjects notify subscribers when something happens.
+#   LLD: display boards update when a spot frees up; price alerts; webhooks.
+#     class SpotEvents:
+#         def __init__(self): self._subs = []
+#         def subscribe(self, fn): self._subs.append(fn)
+#         def publish(self, event): [fn(event) for fn in self._subs]
+#
+# STRATEGY: swap an ALGORITHM chosen by the caller (your PricingStrategy).
+#   LLD: pricing rules, spot-assignment rules, elevator scheduling, routing.
+#
+# COMMAND: a request becomes an OBJECT with execute() (and often undo()).
+#   LLD: undo/redo in a text editor, queued jobs, elevator button presses.
+#     class InsertText(Command):
+#         def execute(self): doc.insert(pos, text)
+#         def undo(self): doc.delete(pos, len(text))
+#     history.append(cmd); cmd.execute()   ->   history.pop().undo()
+#
+# STATE: behavior changes with the object's own state; each state is a class.
+#   LLD: vending machine, elevator (idle / moving up / moving down / maintenance),
+#   order lifecycle. The machine delegates: self.state.insert_coin(self).
+#   STRATEGY vs STATE: the CALLER picks a strategy and it doesn't change itself;
+#   a state object SWITCHES the machine to the next state on its own.
+#
+# ---- STRUCTURAL: how objects are wrapped and combined ----
+#
+# ADAPTER: makes an incompatible interface fit the one you expect.
+#   LLD: wrap the Stripe and PayPal SDKs so checkout only calls pay(amount).
+#     class StripeAdapter(PaymentGateway):
+#         def __init__(self, sdk): self.sdk = sdk
+#         def pay(self, amount): self.sdk.create_charge(cents=amount * 100)
+#
+# DECORATOR: wraps an object with the SAME interface to ADD behavior
+#   (logging, retries, caching), stackable.
+#     class RetryingClient(HttpClient):
+#         def __init__(self, inner): self.inner = inner
+#         def get(self, url): ...retry around self.inner.get(url)...
+#   Python's @decorator syntax wraps a FUNCTION the same way (your @retry).
+#   Say both if asked.
+#
+# FACADE: one simple entry point over a complicated subsystem.
+#   LLD: OrderService.checkout() calls Inventory, Payment and Shipping, so
+#   callers don't need to know the steps.
+#
+# COMPOSITE: a tree where single items and groups share one interface.
+#   LLD: a file system (File and Folder both have size(); a folder sums its
+#   children), org charts, nested menus.
+#     class Folder(Node):
+#         def size(self): return sum(child.size() for child in self.children)
+#
+# PROXY: same interface, CONTROLS ACCESS to the real object:
+#   lazy loading, caching, permission checks, rate limiting, remote calls.
+#     class ImageProxy(Image):
+#         def show(self):
+#             if self._real is None: self._real = RealImage(self.path)  # lazy
+#             self._real.show()
+#
+# THE CONFUSABLE THREE (interviewers ask this):
+#   Adapter   -> CHANGES the interface to fit.
+#   Decorator -> SAME interface, ADDS behavior.
+#   Proxy     -> SAME interface, CONTROLS ACCESS (when, whether, how).
+# AND: Factory picks one class; Abstract Factory makes a matching family;
+#      Builder assembles one complex object step by step.
+
+
+# =============================================================================
+# PART I: NAME THE PATTERN (evening, if time; one line each, answers at bottom)
+# =============================================================================
+#
+# I1.  A text editor needs undo and redo.
+# I2.  Checkout expects pay(amount), but Stripe and PayPal SDKs use different
+#      method names.
+# I3.  Display boards must update every time a car parks or leaves.
+# I4.  Folders hold files and other folders; you need the total size.
+# I5.  Add retries and logging to an HTTP client without editing its class.
+# I6.  An elevator behaves differently when idle, moving up, moving down, or
+#      in maintenance.
+# I7.  Build an HTTP request with many optional parts, validated at the end.
+# I8.  One checkout() call coordinates inventory, payment and shipping.
+# I9.  Load a huge image only when it's first shown, and check permissions first.
+# I10. Create EmailNotifier, SmsNotifier or PushNotifier from a config string.
+# I11. In dark mode, buttons, checkboxes and menus must all be the dark version.
+# I12. The app needs one shared connection pool. (Name it AND say your caveat.)
+# I13. Pricing can be hourly, flat or weekend, chosen when the lot is created.
+
+
+# =============================================================================
 # TESTS (don't edit below; answers at the very bottom)
 # =============================================================================
 
@@ -376,4 +504,20 @@ B7. Subclass ABC and mark methods with @abstractmethod. Instantiating the
 
 B0. -1. 11 / -4 = -2.75, floor -> -3; -3 * -4 = 12; 11 - 12 = -1.
     Shortcut: 11 % 4 = 3, then 4 - 3 = 1, with k's sign -> -1.
+
+I1. Command (each edit is an object with execute/undo, kept on a stack).
+I2. Adapter.
+I3. Observer.
+I4. Composite.
+I5. Decorator (same interface, added behavior).
+I6. State.
+I7. Builder.
+I8. Facade.
+I9. Proxy (lazy loading + access control).
+I10. Factory.
+I11. Abstract Factory (a matching family).
+I12. Singleton, with the caveat: create one at startup and pass it in, since
+     global state hides dependencies and makes testing hard; lock the first
+     creation if you do make it a true singleton.
+I13. Strategy.
 """
