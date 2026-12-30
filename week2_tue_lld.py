@@ -58,54 +58,76 @@ from enum import Enum
 # =============================================================================
 #
 # B1. (Missed Dec 27) When does a type hint need quotes, e.g. "Node | None"?
-# A type hint needs quotes when it names a class that isn't defined yet at that point, usually a class referring itself,
-# like next: "Node | None" inside Node. Before 3.14, either quote it or use from __future__ import annotations. From
-# 3.14, annotations are evaluated lazily, so quotes aren't needed.
+#
+#     When it names a class that isn't defined yet at that point, usually a class
+#     referring to itself, like next: "Node | None" inside Node.
+#     Before 3.14: quote it, or use from __future__ import annotations.
+#     From 3.14: annotations are evaluated lazily, so quotes aren't needed.
+#
 # B2. (Missed Dec 21) A @dataclass with eq=True can't go in a set. Why, and
 #     what's the fix?
-# eq=True generates eq from the fields, and Python sets hash to None, because equal objects must have equal hashes and
-# mutable fields could change the hash while the object is in a set. The fix is frozen=True, which makes it immutable
-# and gives it a field-based hash.
+#
+#     eq=True generates __eq__ from the fields, and Python sets __hash__ to None.
+#     Equal objects must have equal hashes, and mutable fields could change the hash
+#     while the object is in a set.
+#     Fix: frozen=True, which makes it immutable and gives it a field-based hash.
+#
 # B3. (Missed Dec 27) LRU Cache: the dict finds the node in O(1). What makes
 #     remove and move-to-front O(1)?
-# The dict maps key to node in O(1). The doubly linked list makes removal O(1), because each node has prev and next, so
-# I can unlink it without walking the list. Adding at the front is O(1) via head.next. Dummy head and tail mean the LRU
-# node is always tail.prev, with no edge-case checks.
+#
+#     The doubly linked list. Each node has prev and next, so I can unlink it from the
+#     middle without walking the list. Adding at the front is O(1) via head.next.
+#     Dummy head and tail mean the LRU node is always tail.prev, with no edge-case checks.
+#
 # B4. Composition vs inheritance: give one example of each from a parking lot.
-# ParkingLot has Levels, and Levels have Spots. That's composition, since they belong to the lot. HourlyPricing is a
-# PricingStrategy, which is inheritance from an abstract base. I'd keep vehicle types as an Enum rather than subclasses
-# unless each type needs different behavior.
+#
+#     Composition (has-a): ParkingLot has Levels, and Levels have Spots. They belong to
+#     the lot.
+#     Inheritance (is a kind of): HourlyPricing is a PricingStrategy.
+#     Vehicle types stay an Enum unless each type needs different behavior.
+#
 # B5. What problem does the Strategy pattern solve for parking-lot pricing?
 #     Which SOLID principle is that?
-# Pricing rules change often, so I put them behind a PricingStrategy interface and pass one into ParkingLot.
-# Adding weekend pricing means adding a class, not editing the lot. That's Open/Closed, and ParkingLot depending on the
-# abstraction is Dependency Inversion.
+#
+#     Pricing rules change often, so I put them behind a PricingStrategy interface and
+#     pass one into ParkingLot. Weekend pricing means adding a class, not editing the lot.
+#     That's Open/Closed. ParkingLot depending on the abstraction is Dependency Inversion.
+#
 # B6. Two cars call park() at the same moment and both see one free spot.
 #     What goes wrong, and what's the fix?
-# It's a check-then-act race: both threads see the spot free before either marks it taken, so both get the same spot.
-# I'd hold a lock around find-free-spot, mark-taken, and issue-ticket, so it happens as one step, and the second caller
-# sees the updated state. Across servers, I'd use a conditional database update instead.
+#
+#     A check-then-act race: both threads see the spot free before either marks it taken,
+#     so both get the same spot.
+#     Fix: hold a lock around find-free-spot + mark-taken + issue-ticket, so it's one step
+#     and the second caller sees the updated state.
+#     Across servers: use a conditional database update instead.
+#
 # B7. How do you make an abstract class in Python, and what happens if you
 #     instantiate it?
-# from abc import ABC, abstractmethod
-# class PricingStrategy(ABC):
-#     @abstractmethod
-#     def fee(self, vehicle_type, hours): ...
 #
-# PricingStrategy()   # TypeError: can't instantiate abstract class
+#     Subclass ABC and mark methods with @abstractmethod. Instantiating the abstract
+#     class, or any subclass that hasn't implemented every abstract method, raises
+#     TypeError. The check happens at instantiation, not when the class is defined.
 #
-# class Broken(PricingStrategy):
-#     pass    # defining it is fine...
-# Broken()    # ...TypeError here: fee isn't implemented
-# Subclass ABC and mark methods with @abstractmethod. Instantiating the abstract class, or any subclass that hasn't
-# implemented every abstract method, raises TypeError. The check happens at instantiation, not when the class is defined.
-# Instantiating a class means creating an object from it. __new__ creates the object, then __init__ initializes it. For
-# an abstract class, creation itself fails with a TypeError.
-# B0. (Last night's unanswered warm-up) What does 11 % -4 return?
-# -1. Quotient first: 11 // -4 = -3 (-2.75 floors toward negative infinity).
-# Multiply back: -3 * -4 = 12. Subtract: 11 - 12 = -1.
-# Check: signs differ, so 11 % 4 = 3, then 4 - 3 = 1, with k's sign -> -1.
-# Rule r = a - k * floor(a / k), and the result takes k's sign.
+#         class PricingStrategy(ABC):
+#             @abstractmethod
+#             def fee(self, vehicle_type, hours): ...
+#
+#         PricingStrategy()               # TypeError
+#         class Broken(PricingStrategy):  # defining it is fine...
+#             pass
+#         Broken()                        # ...TypeError here: fee isn't implemented
+#
+#     Instantiating = creating an object. __new__ creates it, then __init__ initializes
+#     it. For an abstract class, the creation step fails, so __init__ never runs.
+#
+# B0. (Monday's warm-up) What does 11 % -4 return?
+#
+#     -1. Quotient first: 11 // -4 = -3 (-2.75 floors toward negative infinity).
+#     Multiply back: -3 * -4 = 12. Subtract: 11 - 12 = -1.
+#     Check: signs differ, so 11 % 4 = 3, then 4 - 3 = 1, with k's sign -> -1.
+#     Rule: r = a - k * floor(a / k), and the result takes k's sign.
+
 
 # =============================================================================
 # PART C: PARKING LOT ON PAPER (top-down, steps 1-8 of Part A, no code)
@@ -124,10 +146,31 @@ from enum import Enum
 #
 # On paper: entities, relationships, the API, one happy flow, one failure
 # flow, where Strategy fits, and where a lock goes.
-
-# Entities
-# How to find them in the mock: underline the nouns in the requirements. A noun with its own data or behavior is a class,
-# a fixed list of values is an Enum, and a single number is just a field or a return value.
+#
+# C1. ENTITIES. Underline the nouns in the requirements. A noun with its own data or
+#     behavior is a class, a fixed list of values is an Enum, and a single number is
+#     just a field or a return value (so Fee isn't a class).
+#
+#     Enums:   VehicleType, SpotType
+#     Classes: Vehicle (plate, type)          Spot (id, type, taken?)
+#              Ticket (id, vehicle, spot, entry hour)
+#              ParkingLot (spots, active tickets, pricing)
+#              PricingStrategy (abstract) -> HourlyPricing (rates)
+#
+# C2. RELATIONSHIPS
+#     ParkingLot has Spots                -> composition: it owns them
+#     Ticket has a Vehicle                -> aggregation: it only refers to it
+#     ParkingLot has a PricingStrategy    -> aggregation: passed in
+#     HourlyPricing is a PricingStrategy  -> inheritance
+#
+# C3. PUBLIC API: inputs, output and errors for park, unpark, available.
+#
+#
+# C4. ONE HAPPY FLOW, ONE FAILURE FLOW.
+#
+#
+# C5. WHERE DOES THE LOCK GO, AND WHY?
+#
 
 
 # =============================================================================
