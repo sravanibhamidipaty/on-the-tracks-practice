@@ -6,6 +6,7 @@ Each solution has: the idea, WHY it works, what to SAY, and the cost.
 """
 
 from collections import Counter
+from functools import cmp_to_key
 
 
 # =============================================================================
@@ -221,3 +222,82 @@ def can_partition(nums: list[int]) -> bool:
     return dp[target]
 # LOOP DIRECTION: backwards = each item once (LC 416). Forwards = reuse allowed (LC 322).
 # COST: O(n * target) time, O(target) space.
+
+
+# =============================================================================
+# PART F: FROM THE YOUTUBE COURSE (all greedy)
+# =============================================================================
+
+def find_content_children(greed: list[int], sizes: list[int]) -> int:
+    """LC 455. Idea: sort both; give each cookie to the least greedy child still waiting."""
+    greed = sorted(greed)
+    happy = 0
+    for size in sorted(sizes):
+        if happy < len(greed) and size >= greed[happy]:
+            happy += 1
+    return happy
+# WHY: if a cookie is too small for the least greedy child left, it's too small for all.
+# COST: O(g log g + s log s) time, O(g + s) space for the sorted copies.
+
+
+def check_valid_string(s: str) -> bool:
+    """LC 678. Idea: track the fewest and the most "(" that could still be open."""
+    low = high = 0
+    for ch in s:
+        if ch == "(":
+            low, high = low + 1, high + 1
+        elif ch == ")":
+            low, high = low - 1, high - 1
+        else:                               # * is ")" for low, "(" for high
+            low, high = low - 1, high + 1
+        if high < 0:
+            return False                    # too many ")" even if every * is "("
+        low = max(low, 0)                   # never below 0: use that * as nothing instead
+    return low == 0                         # can everything be closed?
+# WHY: every count between low and high can be reached, so two numbers replace trying all
+#      3 choices for every *.
+# COST: O(n) time, O(1) space.
+
+
+def is_n_straight_hand(hand: list[int], size: int) -> bool:
+    """LC 846. Idea: the smallest card left must start a group, so build that group now."""
+    if len(hand) % size != 0:
+        return False
+    counts = Counter(hand)
+    for card in sorted(counts):
+        groups = counts[card]               # this many groups must start here
+        if groups > 0:
+            for needed in range(card, card + size):
+                if counts[needed] < groups:
+                    return False
+                counts[needed] -= groups
+    return True
+# WHY: nothing smaller is left, so the smallest card can't be in the middle of a group.
+# COST: O(n log n + n * size) at worst, O(n) space.
+
+
+def largest_number(nums: list[int]) -> str:
+    """LC 179. Idea: put a before b if a + b reads bigger than b + a."""
+    def compare(a: str, b: str) -> int:
+        if a + b > b + a:
+            return -1                       # a goes first
+        return 1 if a + b < b + a else 0
+    ordered = sorted(map(str, nums), key=cmp_to_key(compare))
+    return "0" if ordered[0] == "0" else "".join(ordered)
+# WHY: 3 before 30, because "330" > "303". Sorting the strings alone gets that wrong.
+# TRAP: [0, 0] must return "0", not "00".
+# COST: O(n log n) comparisons, each O(k) for k digits. O(n) space.
+
+
+def merge_triplets(triplets: list[list[int]], target: list[int]) -> bool:
+    """LC 1899. Idea: skip any triplet with a value above target, and merge all the rest."""
+    found = [False, False, False]
+    for triplet in triplets:
+        if all(value <= goal for value, goal in zip(triplet, target)):
+            for i in range(3):
+                if triplet[i] == target[i]:
+                    found[i] = True
+    return all(found)
+# WHY: merging keeps the larger value, so one value above target ruins it for good. The
+#      safe triplets can never hurt, so use them all.
+# COST: O(n) time, O(1) space.

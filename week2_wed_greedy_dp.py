@@ -10,6 +10,7 @@ TRAIN (60 min). Do the starred ones, in this order.
   Part C  Greedy: Mad Scientist*, LC 122*, 55*, 435*, 134* (25 min)
   Part D  DP: LC 322*, 300*, 1143* (18 min)
   Part E  Quiz: name the approach (5 min)
+  Part F  Five more from the YouTube course, for home or tomorrow
 Stuck for 5 minutes? Read that ONE solution, close it, retype it.
 """
 
@@ -30,6 +31,12 @@ import sys
 #     Coins [1, 3, 4], amount 6   biggest first: 4+1+1 = 3 coins, best: 3+3 = 2
 #     House Robber [2, 3, 2]      biggest first: 3, best: 2+2 = 4
 #     0/1 knapsack                best value per kilo can leave space you can't fill
+#
+# A PICTURE, from the YouTube course: greedy is eating a cake, biggest slice first, and
+# only the leftover cake matters. DP is building with Lego from small finished pieces.
+# CAREFUL: the course says words like "minimum" and "maximum" hint at greedy. They hint
+# at DP just as often: LC 322 asks for the MINIMUM number of coins. Its cashier example
+# works only because real money has friendly values (20, 10, 5...), not [1, 3, 4].
 #
 # CLUES
 #     Greedy: intervals, "minimum number of ...", sort then scan, furthest reach,
@@ -70,6 +77,10 @@ import sys
 # Sort by two keys          tallest first, then insert at index     406
 # Last occurrence           close when nothing appears later        763
 # Most frequent first       fill around the biggest count           621, 767
+# Smallest card first       it can only START a group, so use it    846
+# Compare a+b with b+a      sort by which order reads bigger        179
+# Keep a low and a high     every count in between is possible      678
+# Skip what can ruin it     combine everything else                 1899
 # Heap of past options      take the best one when you're stuck     871
 # Monotonic stack           pop while the new one is better         402, 316
 #
@@ -198,6 +209,45 @@ def can_partition(nums: list[int]) -> bool:
 
 
 # =============================================================================
+# PART F: FIVE MORE, from "Greedy Algorithms for Coding Interviews | Full Course"
+# https://www.youtube.com/watch?v=Gl9u9LRXpMY   (2 h 15 min, code is in Java)
+# =============================================================================
+#
+# WHERE EACH ONE IS IN THE VIDEO
+#      2:57  Greedy vs DP          (watch this one first, 5 min)
+#      8:28  LC 455 Assign Cookies            56:38  LC 179  Largest Number
+#     17:03  LC 678 Valid Parenthesis String  1:09:35  LC 53   Maximum Subarray (Part D)
+#     29:25  LC 134 Gas Station (Part C)      1:19:12  LC 1899 Merge Triplets
+#     41:03  LC 846 Hand of Straights         1:30:02  LC 55, 45 Jump Game (Part C)
+#                                             1:49:42  LC 763  Partition Labels (Part C)
+
+# LC 455. greed[i] = smallest cookie child i accepts. One cookie each. Most happy children?
+def find_content_children(greed: list[int], sizes: list[int]) -> int:
+    raise NotImplementedError
+
+
+# LC 678. "(", ")" and "*", where * can be "(", ")" or nothing. Can s be valid?
+def check_valid_string(s: str) -> bool:
+    raise NotImplementedError
+
+
+# LC 846. Can all the cards be split into groups of `size` consecutive numbers?
+def is_n_straight_hand(hand: list[int], size: int) -> bool:
+    raise NotImplementedError
+
+
+# LC 179. Join the numbers in the order that makes the largest number. Return a string.
+def largest_number(nums: list[int]) -> str:
+    raise NotImplementedError
+
+
+# LC 1899. Merging two triplets keeps the larger value in each position. Can you make
+# target from some of them?
+def merge_triplets(triplets: list[list[int]], target: list[int]) -> bool:
+    raise NotImplementedError
+
+
+# =============================================================================
 # TESTS (don't edit)
 # =============================================================================
 
@@ -235,6 +285,18 @@ TESTS = {
                    (("aaab", ["a", "aaa", "ab"]), True)],
     "can_partition": [(([1, 5, 11, 5],), True), (([1, 2, 3, 5],), False),
                       (([2, 2, 1, 1],), True), (([1],), False)],
+    "find_content_children": [(([1, 2, 3], [1, 1]), 1), (([1, 2], [1, 2, 3]), 2),
+                              (([5], []), 0)],
+    "check_valid_string": [(("()",), True), (("(*)",), True), (("(*))",), True),
+                           (("*(",), False), ((")*",), False), (("",), True)],
+    "is_n_straight_hand": [(([1, 2, 3, 6, 2, 3, 4, 7, 8], 3), True),
+                           (([1, 2, 3, 4, 5], 4), False),
+                           (([1, 2, 3, 5, 6, 8], 3), False), (([7], 1), True)],
+    "largest_number": [(([10, 2],), "210"), (([3, 30, 34, 5, 9],), "9534330"),
+                       (([0, 0],), "0"), (([3, 5, 10],), "5310")],
+    "merge_triplets": [(([[2, 5, 3], [1, 8, 4], [1, 7, 5]], [2, 7, 5]), True),
+                       (([[3, 4, 5], [4, 5, 6]], [3, 2, 5]), False),
+                       (([[2, 5, 3], [2, 3, 4], [1, 2, 5], [5, 2, 3]], [5, 5, 5]), True)],
 }
 
 
