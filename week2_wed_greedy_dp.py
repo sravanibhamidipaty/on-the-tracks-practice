@@ -11,6 +11,7 @@ TRAIN (60 min). Do the starred ones, in this order.
   Part D  DP: LC 322*, 300*, 1143* (18 min)
   Part E  Quiz: name the approach (5 min)
   Part F  Five more from the YouTube course, for home or tomorrow
+  Part G  The two problems from the Dec 30 mock, with the bug to remember
 Stuck for 5 minutes? Read that ONE solution, close it, retype it.
 """
 
@@ -118,12 +119,25 @@ def max_profit(prices: list[int]) -> int:                                   # *
 
 # LC 55. nums[i] = the longest jump from i. Can you get from index 0 to the last?
 def can_jump(nums: list[int]) -> bool:                                      # *
-    raise NotImplementedError
+    reach = 0
+
+    for i, jump in enumerate(nums):
+        if i > reach:   # you can't even get to this index
+            return False
+        reach = max(reach, i+jump)
+    return True
 
 
 # LC 435. Fewest intervals to remove so that none overlap. Touching is fine.
 def erase_overlap_intervals(intervals: list[list[int]]) -> int:             # *
-    raise NotImplementedError
+    intervals.sort(key=lambda interval: interval[1])    # 1. earliest end first
+    kept = 0
+    last_end = float("-inf")
+    for start, end in intervals:
+        if start >= last_end:   # 2. doesn't overlap the last one kept
+            kept += 1
+            last_end = end
+    return len(intervals) - kept    # 3. everything else removed
 
 
 # LC 134. gas[i] = fuel at i, cost[i] = fuel to reach i + 1. Which start gets you all the
@@ -134,7 +148,15 @@ def can_complete_circuit(gas: list[int], cost: list[int]) -> int:           # *
 
 # LC 45. Like LC 55, but return the FEWEST jumps. You can always reach the end.
 def jump(nums: list[int]) -> int:
-    raise NotImplementedError
+    jumps = 0
+    range_end = 0   # last index you can reach with `jumps` jumps
+    reach = 0   # last index you can reach with one more jump
+    for i in range(len(nums)-1):
+        reach = max(reach, i+nums[i])
+        if i == range_end:  # this range is used up: must jump
+            jumps += 1
+            range_end = reach
+    return jumps
 
 
 # LC 763. Cut s into as many parts as possible, with each letter in only one part.
@@ -191,7 +213,7 @@ def can_partition(nums: list[int]) -> bool:
 # PART E: NAME THE APPROACH (greedy or DP, and the pattern; answers at the bottom)
 # =============================================================================
 #
-# E1. One meeting room. Fit in as many meetings as possible.
+# E1. One meeting room. Fit in as many meetings as possible. Greedy meeting rooms most
 #
 # E2. Each meeting also has a profit. Get the most profit from one room.
 #
@@ -222,8 +244,15 @@ def can_partition(nums: list[int]) -> bool:
 #                                             1:49:42  LC 763  Partition Labels (Part C)
 
 # LC 455. greed[i] = smallest cookie child i accepts. One cookie each. Most happy children?
+# (Asked in the Dec 30 mock. See Part G for the bug in my first version.)
 def find_content_children(greed: list[int], sizes: list[int]) -> int:
-    raise NotImplementedError
+    greed.sort()
+    sizes.sort()
+    content = 0                         # also the index of the next child to feed
+    for size in sizes:
+        if content < len(greed) and size >= greed[content]:
+            content += 1                # only move to the next child once this one is fed
+    return content
 
 
 # LC 678. "(", ")" and "*", where * can be "(", ")" or nothing. Can s be valid?
@@ -245,6 +274,46 @@ def largest_number(nums: list[int]) -> str:
 # target from some of them?
 def merge_triplets(triplets: list[list[int]], target: list[int]) -> bool:
     raise NotImplementedError
+
+
+# =============================================================================
+# PART G: DEC 30 MOCK (both greedy)
+# =============================================================================
+
+# G1 = LC 1221 Split a String in Balanced Strings.
+# s has as many L as R. Cut it into the most pieces so that every piece is balanced too.
+#     "RLRRLLRLRL" -> RL | RRLL | RL | RL -> 4
+def balanced_string_split(s: str) -> int:
+    pieces = 0
+    balance = 0                         # R count minus L count in the current piece
+    for char in s:
+        if char == "R":
+            balance += 1
+        else:
+            balance -= 1
+        if balance == 0:                # balanced here: cut right away
+            pieces += 1
+    return pieces
+# WHY GREEDY: the whole string is balanced, so after cutting off a balanced piece the rest
+#     is still balanced. Cutting early never hurts, and waiting only makes fewer pieces.
+# COST: O(n) time, O(1) space.
+#
+#
+# G2 = LC 455 Assign Cookies (the code is in Part F).
+# MY FIRST VERSION, WRONG:
+#     for c, g in zip(cookies, greed):
+#         if c >= g:
+#             content += 1
+# It passes [3, 1, 2] with cookies [2, 1], but fails greed = [2], cookies = [1, 3]:
+#     zip pairs 1 with 2, too small, then stops. It returns 0. Cookie 3 works, so it's 1.
+# THE BUG: zip moves to the next child even when the cookie was too small.
+# THE FIX: a small cookie is thrown away, but the CHILD stays. Loop over the cookies, and
+#     only move to the next child after feeding this one.
+# WHY GREEDY: if a cookie is too small for the least greedy child left, it's too small for
+#     everyone left. If it fits, use it here and save the bigger ones.
+# COST: O(g log g + c log c) time for the two sorts, O(g + c) space for Python's sort.
+# REMEMBER: use zip only when both lists move together on every step. If one can move
+#     without the other, you need two pointers.
 
 
 # =============================================================================
@@ -286,7 +355,10 @@ TESTS = {
     "can_partition": [(([1, 5, 11, 5],), True), (([1, 2, 3, 5],), False),
                       (([2, 2, 1, 1],), True), (([1],), False)],
     "find_content_children": [(([1, 2, 3], [1, 1]), 1), (([1, 2], [1, 2, 3]), 2),
-                              (([5], []), 0)],
+                              (([5], []), 0), (([3, 1, 2], [2, 1]), 2),
+                              (([2], [1, 3]), 1), (([2, 3], [1, 2, 3]), 2)],
+    "balanced_string_split": [(("RLRRLLRLRL",), 4), (("RLRRRLLRLL",), 2),
+                              (("LLLLRRRR",), 1), (("RL",), 1)],
     "check_valid_string": [(("()",), True), (("(*)",), True), (("(*))",), True),
                            (("*(",), False), ((")*",), False), (("",), True)],
     "is_n_straight_hand": [(([1, 2, 3, 6, 2, 3, 4, 7, 8], 3), True),

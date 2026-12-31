@@ -301,3 +301,19 @@ def merge_triplets(triplets: list[list[int]], target: list[int]) -> bool:
 # WHY: merging keeps the larger value, so one value above target ruins it for good. The
 #      safe triplets can never hurt, so use them all.
 # COST: O(n) time, O(1) space.
+
+
+# =============================================================================
+# PART G: DEC 30 MOCK (LC 455 is in Part F above)
+# =============================================================================
+
+def balanced_string_split(s: str) -> int:
+    """LC 1221. Idea: cut every time the R and L counts are equal."""
+    pieces = balance = 0
+    for char in s:
+        balance += 1 if char == "R" else -1
+        if balance == 0:
+            pieces += 1
+    return pieces
+# WHY: what's left after a balanced piece is balanced too, so cutting early never hurts.
+# COST: O(n) time, O(1) space.
