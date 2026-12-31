@@ -21,6 +21,7 @@ PROGRESS
     [ ] 9. Drink the most potions
     [ ] 10. Two machines in a row
   From the mock itself
+    [x] LC 1221. Balanced string split                 upper bound (forced choice)
     [x] LC 455. Assign cookies                         exchange argument
 
 WHICH PROOF TO USE
@@ -89,6 +90,63 @@ def min_total_waiting(durations: list[int]) -> int:
         result += elapsed    # this customer waited for everyone before them
         elapsed += d    # then they get served
     return result
+
+
+# =============================================================================
+# LC 1221. BALANCED STRING SPLIT (Easy, from the Dec 30 mock)
+# =============================================================================
+#
+# s is balanced: it has as many L as R. Cut it into the largest number of pieces
+# so that every piece is balanced too, and return that number.
+# Limits: 2 <= len(s) <= 1000, s contains only L and R.
+#
+#     balanced_string_split("RLRRLLRLRL") -> 4
+#     The pieces are RL, RRLL, RL, RL.
+#
+# NOTES
+#     - I solved the code correctly in the mock.
+#     - I was not sure whether to prove it with examples or with a method. Examples
+#       only check the code. This one is a direct proof by an upper bound: no split
+#       can cut more often than greedy, and greedy's own split is valid. There is
+#       nothing to swap, so it is not an exchange argument.
+#
+"""
+Claim: cutting every time the running count returns to 0 gives the largest
+number of balanced pieces.
+
+Proof (every cut point is forced to be a zero point):
+Let count = (number of R) - (number of L) in the prefix read so far.
+Call a position a "zero point" if count == 0 there.
+
+1. Any valid split can only cut at zero points.
+Everything before a cut is a run of whole balanced pieces, so that prefix has as
+many R as L, so count == 0 at the cut.
+
+2. Greedy cuts at every zero point, so no split has more cuts than greedy.
+Any other valid split uses a subset of the same cut points.
+
+3. Greedy's pieces are balanced.
+A piece sits between two zero points in a row. Its R minus L is 0 - 0 = 0, so it
+has as many R as L.
+
+By 2 greedy has the most pieces possible, and by 3 its split is valid.
+
+Time: O(n), one pass. Space: O(1).
+"""
+
+
+def balanced_string_split(s: str) -> int:
+    ans = 0
+    r_count = 0    # R minus L in the prefix read so far
+
+    for char in s:
+        if char == "R":
+            r_count += 1
+        elif char == "L":
+            r_count -= 1
+        if r_count == 0:    # a zero point: cut here
+            ans += 1
+    return ans
 
 
 # =============================================================================
@@ -168,6 +226,11 @@ TESTS = [
     (min_total_waiting, ([2, 2, 2],), 6),
     (min_total_waiting, ([4, 1],), 1),
     (min_total_waiting, ([10000] * 3,), 30000),
+    (balanced_string_split, ("RLRRLLRLRL",), 4),
+    (balanced_string_split, ("RL",), 1),
+    (balanced_string_split, ("LLLLRRRR",), 1),
+    (balanced_string_split, ("RLRRRLLRLL",), 2),
+    (balanced_string_split, ("LRLRLR",), 3),
     (assign_cookies, ([3, 1, 2], [2, 1]), 2),
     (assign_cookies, ([2], [1, 3]), 1),    # the case zip got wrong
     (assign_cookies, ([1, 2, 3], [1, 1]), 1),
