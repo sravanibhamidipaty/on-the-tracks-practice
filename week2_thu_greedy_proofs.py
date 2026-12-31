@@ -44,6 +44,11 @@ WHICH PROOF TO USE
 #     min_total_waiting([3, 2, 1]) -> 4
 #     Serve in the order 1, 2, 3. The waits are 0, 1 and 1 + 2 = 3.
 #
+# NOTE FOR MY MENTOR
+#     I needed help on this one. I did the sort on my own, but I needed help to see
+#     why the example gives 4, to fix the bug in my loop, and to write the proof
+#     (I was taught the exchange argument and then typed it out myself).
+#
 # WHAT I GOT WRONG FIRST
 #     - A wait does not include the customer's own service time. Counting it gives
 #       10 (1 + 3 + 6) instead of 4.
