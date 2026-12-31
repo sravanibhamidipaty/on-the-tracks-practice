@@ -10,7 +10,7 @@ PROGRESS
   Easy
     [x] 1. Shortest total waiting time (CLRS 16-2)    exchange argument
     [x] 2. Fewest banknotes (Codeforces 996A)          exchange, then forced choice
-    [ ] 3. Assign apartments
+    [x] 3. Assign apartments (CSES Apartments)         exchange argument
     [ ] 4. Fractional knapsack
   Medium
     [ ] 5. Fewest base stations
@@ -175,6 +175,87 @@ def fewest_notes(amount: int) -> int:
 
 
 # =============================================================================
+# 3. ASSIGN APARTMENTS (Easy, CSES Apartments)
+# =============================================================================
+#
+# Each applicant wants an apartment of a certain size and accepts any size that
+# differs from it by at most tolerance. Each applicant gets at most one apartment,
+# and each apartment goes to at most one applicant. Return the largest number of
+# applicants who can get one.
+#
+#     assign_apartments([60, 45, 80, 60], [30, 60, 75], 5) -> 2
+#
+# NOTE FOR MY MENTOR
+#     I wrote the code for this one myself and it passed first time. I saw it was
+#     like Assign Cookies (sort both, two pointers). I needed a hint to see that a
+#     mismatch goes two ways here (too small or too big), and I needed help with
+#     the exchange argument for the "fits" case.
+#
+# WHAT I GOT WRONG FIRST
+#     - I only had the too-small case (move the apartment). When the apartment is
+#       too big, move the applicant: wanted [45, 60], sizes [60], tolerance 5.
+#     - My first proof said later applicants "are not going to want this size".
+#       Not true: 60 and 62 both accept a 60 with tolerance 5. That overlap is why
+#       the proof needs a swap.
+#     - Swapping s from b to a keeps the count because a fits s, not because b does.
+#     - For "b fits t" I treated tolerance as something that could change. It is
+#       fixed. The proof is two chains: t >= s >= b - tolerance, and
+#       t <= a + tolerance <= b + tolerance.
+#
+"""
+Proof that the sorted two-pointer greedy is optimal: exchange argument.
+
+Claim: sort both lists. Look at the smallest remaining applicant a and the smallest
+remaining apartment s. Each of the three moves the code makes is safe.
+
+1. s is too small for a (s < a - tolerance). Every later applicant wants at least as
+much as a, so nobody can use s. Dropping s loses nothing.
+
+2. s is too big for a (s > a + tolerance). Every later apartment is at least as big
+as s, so a can't get any apartment. Skipping a loses nothing.
+
+3. s fits a. Greedy pairs them. Take any best answer and look at what it did:
+    - It paired a with s: same as greedy.
+    - It left both unused: pairing them adds a match, so it was not a best answer.
+    - It gave s to another applicant b and left a with nothing: take s from b and
+      give it to a. b loses a match and a gains one, so the count is the same.
+    - It gave a another apartment t and left s unused: move a to s. Same count.
+    - It paired a with t and b with s: swap to a with s and b with t. a fits s
+      already. b fits t because
+          t >= s >= b - tolerance      (t is at least s, and b fits s)
+          t <= a + tolerance <= b + tolerance      (a fits t, and a <= b)
+      Same count.
+In every case there is a best answer that pairs a with s, so greedy's move is safe.
+Then the same argument repeats on the applicants and apartments that are left.
+
+TC: O(n log n + m log m) where n is the number of elements in the wanted list and m
+is the number of elements in the sizes list. The two-pointer pass is O(n + m) because
+each step moves at least one pointer, so the sort dominates.
+SC: O(1), only using pointers for state tracking and no additional data structures.
+This excludes Python's Timsort, which in the worst case is O(max(n, m)) space.
+"""
+
+
+def assign_apartments(wanted: list[int], sizes: list[int], tolerance: int) -> int:
+    satisfied = 0
+    wanted.sort()
+    sizes.sort()
+    size_ptr = 0
+    wanted_ptr = 0
+
+    while size_ptr < len(sizes) and wanted_ptr < len(wanted):
+        if sizes[size_ptr] < wanted[wanted_ptr] - tolerance:
+            size_ptr += 1
+        elif sizes[size_ptr] > wanted[wanted_ptr] + tolerance:
+            wanted_ptr += 1
+        else:
+            satisfied += 1
+            size_ptr += 1
+            wanted_ptr += 1
+    return satisfied
+
+
+# =============================================================================
 # LC 1221. BALANCED STRING SPLIT (Easy, from the Dec 30 mock)
 # =============================================================================
 #
@@ -312,6 +393,12 @@ TESTS = [
     (fewest_notes, (99,), 10),
     (fewest_notes, (100,), 1),
     (fewest_notes, (10**9,), 10**7),
+    (assign_apartments, ([60, 45, 80, 60], [30, 60, 75], 5), 2),
+    (assign_apartments, ([45, 60], [60], 5), 1),    # too big: move the applicant
+    (assign_apartments, ([60, 62], [60, 61], 5), 2),
+    (assign_apartments, ([10, 20], [100], 0), 0),
+    (assign_apartments, ([], [50], 5), 0),
+    (assign_apartments, ([50, 50, 50], [50], 0), 1),
     (balanced_string_split, ("RLRRLLRLRL",), 4),
     (balanced_string_split, ("RL",), 1),
     (balanced_string_split, ("LLLLRRRR",), 1),
