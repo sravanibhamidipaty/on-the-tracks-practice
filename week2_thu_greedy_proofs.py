@@ -11,7 +11,7 @@ PROGRESS
     [x] 1. Shortest total waiting time (CLRS 16-2)    exchange argument
     [x] 2. Fewest banknotes (Codeforces 996A)          exchange, then forced choice
     [x] 3. Assign apartments (CSES Apartments)         exchange argument
-    [ ] 4. Fractional knapsack
+    [~] 4. Fractional knapsack                        exchange argument (code done, proof to write)
   Medium
     [ ] 5. Fewest base stations
     [ ] 6. Smallest maximum lateness
@@ -32,6 +32,8 @@ WHICH PROOF TO USE
                         greedy is at least as far along as any other answer.
     Forced choice       there is only one sensible move at each step.
 """
+
+import math
 
 # =============================================================================
 # 1. SHORTEST TOTAL WAITING TIME (Easy, CLRS scheduling problem 16-2)
@@ -256,6 +258,52 @@ def assign_apartments(wanted: list[int], sizes: list[int], tolerance: int) -> in
 
 
 # =============================================================================
+# 4. FRACTIONAL KNAPSACK (Easy, CLRS section 16.2)
+# =============================================================================
+#
+# items[i] = [value, weight]. You may take any part of an item, and a part is worth
+# the same share of its value. The bag holds at most capacity. Return the largest
+# total value, rounded down to a whole number.
+# Limits: 0 <= items <= 10^4, 1 <= value, weight <= 10^4, 0 <= capacity <= 10^8.
+#
+#     fractional_knapsack([[60, 10], [100, 20], [120, 30]], 50) -> 240
+#     Rates are 6, 5 and 4 per unit. Take all of the first two (160), then 20 of
+#     the 30 units of the third (120 * 20 / 30 = 80).
+#
+# WHY NOT DP
+#     DP is for 0/1 knapsack (take or leave). Its table is O(n * capacity), which is
+#     10^12 here, and it cannot represent a part of an item: it gives 220 on the
+#     example, not 240. Once items can be cut there is no wasted space, so every
+#     unit of the bag just goes to the best rate available.
+#
+# WHAT I GOT WRONG FIRST
+#     - I was not sure what to sort by. It is value / weight, highest first. Sorting
+#       by value alone fails: [100, 100] and [60, 10] with capacity 10.
+#     - I wrote `minimum = value * min(weight, capacity)` and used it both as the
+#       value added and as the weight removed from capacity (capacity went negative).
+#       One variable was doing two jobs again, as in problem 1. The fix is two
+#       variables: `taken` is a weight, `value_of_part` is a value.
+#     - I then subtracted the whole `weight` from capacity instead of `taken`.
+#     - I gave the time as O(n) and left out the sort. It is O(n log n).
+#
+# PROOF: exchange argument, to write next.
+#
+# Time: O(n log n) for the sort. Space: O(1) extra, apart from the sort.
+#
+
+
+def fractional_knapsack(items: list[list[int]], capacity: int) -> int:
+    items.sort(key=lambda item: item[0] / item[1], reverse=True)
+    total = 0
+    for value, weight in items:
+        taken = min(weight, capacity)    # a weight: the item or the bag runs out
+        value_of_part = value * taken / weight    # the share of the item's value
+        total += value_of_part
+        capacity -= taken
+    return math.floor(total)
+
+
+# =============================================================================
 # LC 1221. BALANCED STRING SPLIT (Easy, from the Dec 30 mock)
 # =============================================================================
 #
@@ -399,6 +447,12 @@ TESTS = [
     (assign_apartments, ([10, 20], [100], 0), 0),
     (assign_apartments, ([], [50], 5), 0),
     (assign_apartments, ([50, 50, 50], [50], 0), 1),
+    (fractional_knapsack, ([[60, 10], [100, 20], [120, 30]], 50), 240),
+    (fractional_knapsack, ([[10, 3]], 2), 6),
+    (fractional_knapsack, ([[5, 5]], 10), 5),
+    (fractional_knapsack, ([], 7), 0),
+    (fractional_knapsack, ([[9, 3]], 0), 0),
+    (fractional_knapsack, ([[1, 1], [100, 60], [60, 30]], 50), 93),
     (balanced_string_split, ("RLRRLLRLRL",), 4),
     (balanced_string_split, ("RL",), 1),
     (balanced_string_split, ("LLLLRRRR",), 1),
