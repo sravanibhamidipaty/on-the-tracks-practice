@@ -103,12 +103,10 @@ def min_total_waiting(durations: list[int]) -> int:
 #     balanced_string_split("RLRRLLRLRL") -> 4
 #     The pieces are RL, RRLL, RL, RL.
 #
-# NOTES
-#     - I solved the code correctly in the mock.
-#     - I was not sure whether to prove it with examples or with a method. Examples
-#       only check the code. This one is a direct proof by an upper bound: no split
-#       can cut more often than greedy, and greedy's own split is valid. There is
-#       nothing to swap, so it is not an exchange argument.
+# PROOF TYPE
+#     Direct proof by an upper bound: no split can cut more often than greedy, and
+#     greedy's own split is valid. There is nothing to swap, so it is not an
+#     exchange argument.
 #
 """
 Claim: cutting every time the running count returns to 0 gives the largest
