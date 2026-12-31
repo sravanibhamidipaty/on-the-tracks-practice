@@ -20,6 +20,8 @@ PROGRESS
     [ ] 8. Movie festival with k friends
     [ ] 9. Drink the most potions
     [ ] 10. Two machines in a row
+  From the mock itself
+    [x] LC 455. Assign cookies                         exchange argument
 
 WHICH PROOF TO USE
     Exchange argument   the answer is an ordering or a pairing. Take a best answer
@@ -90,6 +92,72 @@ def min_total_waiting(durations: list[int]) -> int:
 
 
 # =============================================================================
+# LC 455. ASSIGN COOKIES (Easy, from the Dec 30 mock)
+# =============================================================================
+#
+# Each child i is content with a cookie of size at least greed[i]. Each child gets
+# at most one cookie. Return the largest number of content children.
+#
+#     assign_cookies([3, 1, 2], [2, 1]) -> 2
+#     Sorted: greed [1, 2, 3], cookies [1, 2]. Cookie 1 feeds child 1, cookie 2
+#     feeds child 2.
+#
+# WHAT I GOT WRONG FIRST
+#     - I paired the sorted lists with `zip(cookies, greed)`. zip moves to the next
+#       child even when the cookie was too small, so that child never gets another
+#       try. greed [2], cookies [1, 3] gave 0 instead of 1. The fix: loop over the
+#       cookies and move to the next child only after feeding the current one.
+#     - I planned to prove it like problem 1, by showing a swap "gives < 0". Here
+#       there is no strict improvement. The swap only shows that the number of
+#       content children does not drop.
+#
+"""
+Claim: sort both lists; give each child, least greedy first, the smallest
+cookie that satisfies them. This gives the largest number of content children.
+
+Proof (exchange argument):
+Let g = the least greedy child, c = the smallest cookie with c >= g.
+Greedy gives c to g.
+
+0. Cookies smaller than g fit nobody (g is the least greedy), so skipping them
+loses nothing. If no cookie fits g, no cookie fits anyone: answer 0.
+
+1. Take any optimal assignment OPT that does not give c to g. Cases:
+    a. g has a cookie c' and c went to another child g'.
+       Swap them. c >= g by choice of c. c' >= c (c is the smallest that fits g)
+       and c >= g', so c' >= g'. Both still content.
+    b. g has a cookie c', and c is unused.
+       Give g the cookie c instead. g still content.
+    c. g has no cookie, and c went to another child g'.
+       Give c to g instead. One content child replaces another.
+    d. g has no cookie, and c is unused.
+       Give c to g: count goes up by 1, so OPT was not optimal. Impossible.
+
+2. In a-c the count stays the same and no other child's cookie changes.
+So some optimal assignment gives c to g, the same first move as greedy.
+
+3. Remove g and c. What is left is the same problem on fewer children and cookies,
+so repeat the argument (induction). Greedy matches an optimal assignment on every
+step, so greedy is optimal.
+
+Time: O(n log n + m log m), n = len(greed), m = len(cookies); the two sorts
+dominate, the pass after is O(n + m).
+Space: O(1) extra, apart from the sort (Timsort can use O(n)).
+"""
+
+
+def assign_cookies(greed: list[int], cookies: list[int]) -> int:
+    greed.sort()
+    cookies.sort()
+    content = 0    # children fed so far, and the index of the next child to feed
+
+    for c in cookies:
+        if content < len(greed) and c >= greed[content]:
+            content += 1    # this cookie feeds the least greedy unfed child
+    return content
+
+
+# =============================================================================
 # TESTS
 # =============================================================================
 
@@ -100,6 +168,12 @@ TESTS = [
     (min_total_waiting, ([2, 2, 2],), 6),
     (min_total_waiting, ([4, 1],), 1),
     (min_total_waiting, ([10000] * 3,), 30000),
+    (assign_cookies, ([3, 1, 2], [2, 1]), 2),
+    (assign_cookies, ([2], [1, 3]), 1),    # the case zip got wrong
+    (assign_cookies, ([1, 2, 3], [1, 1]), 1),
+    (assign_cookies, ([1, 2], [1, 2, 3]), 2),
+    (assign_cookies, ([5], [1, 2]), 0),
+    (assign_cookies, ([1, 2], []), 0),
 ]
 
 
