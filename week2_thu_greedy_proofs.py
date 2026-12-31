@@ -9,7 +9,7 @@ got wrong on the way. This file is for sharing with my mentor for review.
 PROGRESS
   Easy
     [x] 1. Shortest total waiting time (CLRS 16-2)    exchange argument
-    [ ] 2. Fewest banknotes
+    [x] 2. Fewest banknotes (Codeforces 996A)          exchange, then forced choice
     [ ] 3. Assign apartments
     [ ] 4. Fractional knapsack
   Medium
@@ -95,6 +95,83 @@ def min_total_waiting(durations: list[int]) -> int:
         result += elapsed    # this customer waited for everyone before them
         elapsed += d    # then they get served
     return result
+
+
+# =============================================================================
+# 2. FEWEST BANKNOTES (Easy, Codeforces 996A, Hit the Lottery)
+# =============================================================================
+#
+# A bank has unlimited notes worth 100, 20, 10, 5 and 1. Return the fewest notes
+# that add up to exactly amount. Limits: 0 <= amount <= 10**9.
+#
+#     fewest_notes(125) -> 3        100 + 20 + 5
+#
+# NOTE FOR MY MENTOR
+#     I needed help on this one too. My first instinct was DP, and I needed help to
+#     see why greedy is safe here. I found the trade for each note myself, but I
+#     needed help with the forced step (what the 99 means) and with the bug below.
+#
+# WHAT I GOT WRONG FIRST
+#     - I wrote `amount -= amount // note`, which subtracts the NUMBER of notes, not
+#       the money they are worth. 125 returned 125. The fix is `count * note`.
+#     - I said the limit for 5 notes is 2. Two is the first count that is NOT
+#       allowed, so the limit is 1 (always one less than the number you trade in).
+#     - I said the limit for 20 notes is amount // note. That is what the code
+#       computes, not a limit. The limit comes from a trade: five 20s make one 100.
+#     - I said the limits add up to 99 and "that is the best answer". 99 is the most
+#       money the notes below 100 can hold, which is what forces the 100 notes.
+#
+"""
+Proof that biggest-first is optimal: exchange argument, then forced choice.
+
+Claim: take the biggest notes first and then go to the smallest to get the fewest
+number of notes.
+
+Part 1, the limits (exchange). In any best answer:
+The maximum number of 1 notes is 4 because 5 ones make a 5 so we could just use one
+5 note.
+The maximum number of 5 notes is 1 because 2 fives make a 10 so we could just use one
+10 note.
+The maximum number of 10 notes is 1 because 2 tens make a 20 so we could just use one
+20 note.
+The maximum number of 20 notes is 4 because 5 twenties make one hundred so we could
+just use one 100 note.
+Each trade keeps the amount the same and uses fewer notes, so a best answer never
+goes over these limits.
+
+Part 2, the forced choice.
+Adding up the limits gives 80 + 10 + 5 + 4 = 99, so the notes below 100 can hold at
+most 99. That forces the number of 100 notes to be amount // 100. With one fewer, the
+smaller notes would have to cover 100 or more, and they can't. With one more, the sum
+goes over the amount.
+The same step repeats going down, on what is left each time:
+    notes below 20 hold at most 10 + 5 + 4 = 19, so the 20 notes are forced
+    notes below 10 hold at most 5 + 4 = 9, so the 10 notes are forced
+    notes below 5 hold at most 4, so the 5 notes are forced, and the rest is 1 notes
+So every best answer has exactly the counts greedy takes.
+
+Why greedy is safe here: each note divides evenly into the next bigger one (1, 5, 10,
+20, 100), so smaller notes can always be traded up. It is not safe for any notes:
+with [1, 3, 4] and amount 6, greedy takes 4 + 1 + 1 (3 notes) but 3 + 3 is 2 notes.
+
+Why greedy and not DP: DP (LC 322 Coin Change) is correct for any notes, but it needs
+an array of size amount and about amount * 5 steps. Amount goes up to 10**9, so that
+is too slow and too big. Greedy takes 5 steps for any amount.
+
+TC: O(1) because there are exactly 5 note denominations.
+SC: O(1) because no additional data structures are used.
+"""
+
+
+def fewest_notes(amount: int) -> int:
+    total_notes = 0
+
+    for note in [100, 20, 10, 5, 1]:
+        if amount >= note:
+            count = amount // note
+            total_notes += count
+            amount -= count * note
+    return total_notes
 
 
 # =============================================================================
@@ -229,6 +306,12 @@ TESTS = [
     (min_total_waiting, ([2, 2, 2],), 6),
     (min_total_waiting, ([4, 1],), 1),
     (min_total_waiting, ([10000] * 3,), 30000),
+    (fewest_notes, (125,), 3),
+    (fewest_notes, (43,), 5),
+    (fewest_notes, (0,), 0),
+    (fewest_notes, (99,), 10),
+    (fewest_notes, (100,), 1),
+    (fewest_notes, (10**9,), 10**7),
     (balanced_string_split, ("RLRRLLRLRL",), 4),
     (balanced_string_split, ("RL",), 1),
     (balanced_string_split, ("LLLLRRRR",), 1),
